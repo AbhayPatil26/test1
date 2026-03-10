@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Traffic Control System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Segoe UI;
+background:#0f172a;
+color:white;
+}
+
+/* layout */
+
+.container{
+display:grid;
+grid-template-columns:70% 30%;
+height:100vh;
+}
+
+/* ROAD DESIGN */
+
+.road{
+position:relative;
+background:#2f2f2f;
+overflow:hidden;
+}
+
+.hroad{
+position:absolute;
+top:45%;
+height:120px;
+width:100%;
+background:#3b3b3b;
+}
+
+.vroad{
+position:absolute;
+left:45%;
+width:120px;
+height:100%;
+background:#3b3b3b;
+}
+
+.laneH{
+position:absolute;
+top:50%;
+height:4px;
+width:100%;
+background:white;
+}
+
+.laneV{
+position:absolute;
+left:50%;
+width:4px;
+height:100%;
+background:white;
+}
+
+/* VEHICLE DESIGN */
+
+.vehicle{
+position:absolute;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+.car{
+width:60px;
+height:30px;
+background:#1da1f2;
+border-radius:6px;
+}
+
+.bike{
+width:35px;
+height:18px;
+background:#00ff88;
+border-radius:4px;
+}
+
+/* TRAFFIC LIGHT */
+
+.signalBox{
+position:absolute;
+top:40%;
+left:53%;
+background:black;
+padding:10px;
+border-radius:10px;
+}
+
+.light{
+width:20px;
+height:20px;
+border-radius:50%;
+margin:5px auto;
+background:#333;
+}
+
+.red{background:red;}
+.green{background:lime;}
+.yellow{background:yellow;}
+
+/* DASHBOARD */
+
+.dashboard{
+background:#111827;
+padding:20px;
+overflow:auto;
+}
+
+.card{
+background:#1f2937;
+padding:15px;
+margin-bottom:15px;
+border-radius:10px;
+}
+
+.good{color:#00ff99;}
+.bad{color:#ff3b3b;}
+
+button{
+padding:10px;
+border:none;
+background:#2563eb;
+color:white;
+border-radius:6px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- ROAD -->
+
+<div class="road" id="road">
+
+<div class="hroad"></div>
+<div class="vroad"></div>
+
+<div class="laneH"></div>
+<div class="laneV"></div>
+
+<!-- SIGNAL -->
+
+<div class="signalBox">
+
+<div id="red" class="light red"></div>
+<div id="yellow" class="light"></div>
+<div id="green" class="light"></div>
+
+</div>
+
+</div>
+
+<!-- DASHBOARD -->
+
+<div class="dashboard">
+
+<h2>AI Traffic Dashboard</h2>
+
+<div class="card">
+<h3>Speed Rules</h3>
+<p>Minimum Speed: 20 km/h</p>
+<p>Maximum Speed: 60 km/h</p>
+</div>
+
+<div class="card">
+<h3>Signal Timer</h3>
+<p id="timer">30</p>
+</div>
+
+<div class="card">
+<h3>Vehicle Monitor</h3>
+<div id="vehiclePanel"></div>
+</div>
+
+<div class="card">
+<h3>Real Time Speed Chart</h3>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+<button onclick="spawnVehicle()">Add Vehicle</button>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const MIN_SPEED=20
+const MAX_SPEED=60
+
+let vehicles=[]
+let signal="red"
+let timer=30
+
+/* chart */
+
+const ctx=document.getElementById("chart")
+
+const speedChart=new Chart(ctx,{
+type:"line",
+data:{
+labels:[],
+datasets:[{
+label:"Vehicle Speed",
+data:[],
+borderColor:"cyan",
+fill:false
+}]
+},
+options:{responsive:true}
+})
+
+/* create vehicle */
+
+function spawnVehicle(){
+
+let road=document.getElementById("road")
+
+let v=document.createElement("div")
+
+let type=Math.random()>0.5?"car":"bike"
+
+v.classList.add("vehicle",type)
+
+v.style.left="-80px"
+v.style.top="50%"
+
+road.appendChild(v)
+
+let speed=Math.floor(Math.random()*100)
+
+let id=Math.random().toString(36).substring(2,6)
+
+vehicles.push({
+id:id,
+speed:speed,
+pos:-80,
+element:v,
+type:type
+})
+
+updateDashboard()
+updateChart(speed)
+
+}
+
+/* move vehicles */
+
+function moveVehicles(){
+
+vehicles.forEach(v=>{
+
+if(signal==="red" && v.pos>420 && v.pos<470){
+return
+}
+
+v.pos+=v.speed*0.03
+
+v.element.style.left=v.pos+"px"
+
+})
+
+}
+
+/* dashboard */
+
+function updateDashboard(){
+
+let panel=document.getElementById("vehiclePanel")
+
+panel.innerHTML=""
+
+vehicles.forEach(v=>{
+
+let legal=(v.speed>=MIN_SPEED && v.speed<=MAX_SPEED)
+
+panel.innerHTML+=`
+<p>
+${v.type.toUpperCase()} |
+ID:${v.id} |
+Speed:${v.speed} km/h |
+<span class="${legal?'good':'bad'}">
+${legal?'LEGAL':'ILLEGAL'}
+</span>
+</p>
+`
+
+})
+
+}
+
+/* chart */
+
+function updateChart(speed){
+
+speedChart.data.labels.push("V"+speedChart.data.labels.length)
+
+speedChart.data.datasets[0].data.push(speed)
+
+speedChart.update()
+
+}
+
+/* signal */
+
+function updateSignal(){
+
+timer--
+
+document.getElementById("timer").innerText=timer
+
+if(timer<=0){
+
+timer=30
+
+let red=document.getElementById("red")
+let green=document.getElementById("green")
+
+if(signal==="red"){
+
+signal="green"
+
+red.classList.remove("red")
+green.classList.add("green")
+
+}else{
+
+signal="red"
+
+green.classList.remove("green")
+red.classList.add("red")
+
+}
+
+}
+
+}
+
+/* main loop */
+
+setInterval(()=>{
+
+moveVehicles()
+updateSignal()
+
+},100)
+
+</script>
+
+</body>
+</html>
